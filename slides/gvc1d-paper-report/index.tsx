@@ -95,21 +95,23 @@ const panel: CSSProperties = {
 const caption: CSSProperties = { fontSize: 25, lineHeight: 1.45, color: muted, margin: 0 };
 const bodyText: CSSProperties = { fontSize: 'var(--osd-size-body)', lineHeight: 1.45, margin: 0 };
 
-const Sheet = ({ section, title, source, children }: {
+const Sheet = ({ section, title, source, showPaperProtocol = true, children }: {
   section: string;
   title: string;
   source: ReactNode;
+  showPaperProtocol?: boolean;
   children: ReactNode;
 }) => (
   <main lang="en" style={{ ...canvas, padding: '92px 120px 82px', display: 'grid', gridTemplateRows: 'auto minmax(0, 1fr) auto', rowGap: 36 }}>
     <header style={{ borderTop: '3px solid ' + ink, paddingTop: 20 }}>
       <div style={{ fontSize: 25, color: accent, fontWeight: 750 }}>{section}</div>
-      <h2 style={frameTitle}>{title}</h2>
+      <h2 style={frameTitle}>
+        {title}</h2>
     </header>
     <div style={{ minHeight: 0, display: 'flex', flexDirection: 'column' }}>{children}</div>
     <footer style={{ ...caption, borderTop: '1px solid ' + rule, paddingTop: 16, display: 'flex', justifyContent: 'space-between', gap: 28 }}>
       <span>{source}</span>
-      <span style={{ fontWeight: 750, flexShrink: 0 }}>{'Paper protocol · Zheng et al. §4.1, Appendix B.1GVC1D'}</span>
+      {showPaperProtocol && <span style={{ fontWeight: 750, flexShrink: 0 }}>{'Paper protocol · Zheng et al. §4.1, Appendix B.1GVC1D'}</span>}
     </footer>
   </main>
 );
@@ -174,7 +176,7 @@ const Background: Page = () => (
         />
         <TextureExample
           title="Generative"
-          detail="A learned prior synthesizes sharp, plausible blades that may differ from the source."
+          detail="A learned prior lets the decoder generate sharp grass from a few latent tokens. Individual blades may differ from the source."
           metric="Perceptual similarity · often lower LPIPS"
         />
       </div>
@@ -231,7 +233,12 @@ const RedundancyPoint = ({ label, children }: { label: string; children: ReactNo
 );
 
 const GridRedundancy: Page = () => (
-  <Sheet section="Motivation | 2D latent grids" title="Fixed 2D grids limit redundancy removal" source="Zheng et al. · §1, Figure 1(a), (c)">
+  <Sheet
+    section="Motivation | 2D latent grids"
+    title="Fixed 2D grids limit redundancy removal"
+    source="Zheng et al. · §1, Figure 1(a), (c)"
+    showPaperProtocol={false}
+  >
     <div style={motivationLayout}>
       <FigureOneCrop
         bounds={[10, 44, 488, 219]}
@@ -241,12 +248,10 @@ const GridRedundancy: Page = () => (
       <Explanation heading="Spatial redundancy">
         <span style={{ display: 'grid', gap: 11 }}>
           <RedundancyPoint label="Rigid spatial correspondence">
-            Fixed slots hinder pooling similar patches into fewer tokens.
+            Fixed spatial slots limit the aggregation of similar information into fewer tokens.
           </RedundancyPoint>
-          <RedundancyPoint label="Numerous tokens">
-            Simple regions still occupy all their assigned grid slots.
-            <br />
-            (e.g. similar sky patches)
+          <RedundancyPoint label="Uniform token allocation">
+            Simple and complex regions occupy the same number of token slots for the same spatial area.
           </RedundancyPoint>
         </span>
       </Explanation>
@@ -258,10 +263,10 @@ const GridRedundancy: Page = () => (
       <Explanation heading="Temporal redundancy">
         <span style={{ display: 'grid', gap: 11 }}>
           <RedundancyPoint label="Semantic misalignment">
-            Slot shifts hinder cross-frame semantic pooling. This may require matching, motion compensation, or more complex attention.
+            Moving objects are represented by different spatial tokens across frames, making semantic aggregation more difficult.
           </RedundancyPoint>
           <RedundancyPoint label="Memory complexity">
-            A fixed-size memory may require extra feature selection or fusion to condense dense 2D features.
+            Naive stacking increases memory cost over time. Compact memory may require additional feature selection or fusion.
           </RedundancyPoint>
         </span>
       </Explanation>
@@ -270,8 +275,13 @@ const GridRedundancy: Page = () => (
 );
 
 const TokenAggregation: Page = () => (
-  <Sheet section="Motivation | 1D latent tokens" title="1D tokens help reuse shared information" source="Zheng et al. · §1, §3.1–3.2, Figure 1(b), (d)">
-    <div style={motivationLayout}>
+  <Sheet
+    section="Motivation | 1D latent tokens"
+    title="1D tokens improve perceptual coding efficiency"
+    source="Zheng et al. · §1, §3.1–3.2, Figure 1(b), (d)"
+    showPaperProtocol={false}
+  >
+    <div style={{ ...motivationLayout, gridTemplateColumns: '720px minmax(0, 1fr)', rowGap: 12 }}>
       <FigureOneCrop
         bounds={[501, 43, 501, 220]}
         displayWidth={486}
@@ -280,29 +290,32 @@ const TokenAggregation: Page = () => (
       <Explanation heading="Spatial redundancy">
         <span style={{ display: 'grid', gap: 11 }}>
           <RedundancyPoint label="Flexible spatial correspondence">
-            Self-attention pools related patches across locations.
+            Learnable tokens pool related patches across regions.
           </RedundancyPoint>
-          <RedundancyPoint label="Fewer latent tokens">
-            256 patch tokens → 32 latents per 256 × 256 window.
+          <RedundancyPoint label="Compact latent representation">
+            Fewer tokens retain perceptually important information.
           </RedundancyPoint>
         </span>
       </Explanation>
       <FigureOneCrop
         bounds={[12, 646, 987, 431]}
-        displayWidth={808}
-        alt="Figure 1(d). 1D attention follows related content across positions. Recurrent updates and readout provide long-term context from a fixed-size memory."
+        displayWidth={690}
+        alt="Figure 1(d). 1D tokens attend to related content at different positions across frames. Recurrent updates and readout provide long-term context from a fixed-size memory."
       />
       <Explanation heading="Temporal redundancy">
         <span style={{ display: 'grid', gap: 11 }}>
           <RedundancyPoint label="Semantic alignment">
-            A token can attend to the same content as it moves across frames.
+            Tokens can attend to similar semantic regions as objects move.
           </RedundancyPoint>
           <RedundancyPoint label="Fixed-size recurrent memory">
-            A Transformer recurrently updates a fixed-size state with decoded tokens. Its readout guides coding of the next frame.
+            Shared long-term context reduces the need to re-encode content across frames.
           </RedundancyPoint>
         </span>
       </Explanation>
     </div>
+    <p style={{ ...bodyText, fontSize: 30, lineHeight: 1.35, fontWeight: 720, marginTop: 12, padding: '9px 22px', background: mint, borderLeft: '5px solid ' + accent }}>
+      Compact latents + better conditional coding → lower bitrate at comparable perceptual quality
+    </p>
   </Sheet>
 );
 
@@ -340,14 +353,17 @@ const FigureTwoCrop = ({ bounds, displayWidth, alt }: {
 };
 
 const Encoder: Page = () => (
-  <Sheet section="Proposed method | 1D latent encoder" title="32 latent tokens per window" source="Zheng et al. · Figure 2 (encoder detail), Eqs. (1)–(3), Table 2">
-    <div style={{ display: 'grid', gridTemplateColumns: '610px 1fr', gap: 55, alignItems: 'center' }}>
+  <Sheet section="Proposed method | 1D latent encoder" title="1D latent tokens per window" source="Zheng et al. · Figure 2 (encoder detail), Eqs. (1)–(3), Table 2">
+    <div style={{ display: 'grid', gridTemplateColumns: '610px 1fr', gap: 30, alignItems: 'center' }}>
       <figure style={{ ...panel, margin: 0, padding: '16px 20px', display: 'grid', justifyItems: 'center' }}>
         <FigureTwoCrop bounds={[151, 350, 656, 670]} displayWidth={545} alt="Figure 2 encoder detail. Patch embeddings and learnable latent tokens enter the green local and global Transformer block, which outputs compressed latent tokens." />
       </figure>
-      <div style={{ display: 'grid', gap: 23 }}>
-        <Explanation heading="256 patch tokens → 32 latents">
+      <div style={{ display: 'grid', gap: 16, '--osd-size-body': '32px' } as CSSProperties}>
+        <Explanation heading="256 patch tokens → 32 latent tokens">
           Each 256 × 256 window supplies 256 patch embeddings. Learnable latent slots summarize them using context.
+        </Explanation>
+        <Explanation heading="Attention-based information aggregation">
+          Concatenate image patches, learnable latent tokens, and temporal context. Use self-attention to aggregate essential information into 32 latent tokens.
         </Explanation>
         <Explanation heading="Local and global attention">
           Local layers process windows in parallel. A global layer exchanges information between windows.
@@ -390,9 +406,7 @@ const Bitstream: Page = () => (
         <figcaption style={{ ...caption, marginTop: 12 }}>Q · Quantize  AE · Arithmetic encode  AD · Arithmetic decode</figcaption>
       </figure>
       <div style={{ display: 'grid', gap: 31 }}>
-        <Explanation heading="Entropy model">
-          The AR Transformer uses earlier tokens and context to predict probabilities for arithmetic coding.
-        </Explanation>
+        <Explanation heading="Entropy model">The AR Transformer uses earlier tokens and context to predict probability distributions for arithmetic coding.</Explanation>
         <Explanation heading="Generative decoder">
           After AD recovers ŷ<sub>t</sub>, mask tokens restore the spatial layout. The output head produces RGB in one pass.
         </Explanation>
@@ -483,7 +497,7 @@ const Attention: Page = () => (
       </div>
       <div>
         <PaperFigure src={newContentFigure} alt="As a rabbit appears in frames 6, 21, and 36, token 4 shifts its attention from the background to the rabbit." height={326} label="Figure 5 · New content, frames 6 → 21 → 36" />
-        <p style={{ ...bodyText, marginTop: 15, fontSize: 32 }}>Token 4 shifts from the background to the rabbit as it appears.</p>
+        <p style={{ ...bodyText, marginTop: 15, fontSize: 32 }}>Token 4 shifts from the background to the object as it appears.</p>
       </div>
     </div>
     <p style={{ ...caption, borderLeft: '4px solid ' + accent, paddingLeft: 15, marginTop: 18 }}>The figures show attention to semantic regions. Object tracking requires a separate evaluation.</p>
@@ -530,7 +544,7 @@ const StudyRow = ({ label, children, highlight = false }: {
 );
 
 const MemoryAblation: Page = () => (
-  <Sheet section="Contribution 2 | Efficient long-term memory" title="1D memory uses fewer bits than 2D memory" source="Zheng et al. · §4.3, Table 3">
+  <Sheet section="Contribution 2 | Efficient long-term memory" title={'AR &1D memory improves compression efficiency '} source="Zheng et al. · §4.3, Table 3">
     <p style={{ ...caption, marginBottom: 20 }}>LPIPS BD-rate relative to the full GVC1D model (0%). Lower is better.</p>
     <StudyTable label="Entropy modeling and memory ablation" columns={<>
       <StudyHeading left>Model variant</StudyHeading>
@@ -601,42 +615,44 @@ const Evaluation: Page = () => (
   </Sheet>
 );
 
-const Results: Page = () => (
-  <Sheet section="Contribution 3 | Perceptual compression" title="GVC1D needs fewer bits at matched quality" source="Zheng et al. · §4.2, Table 1">
-    <p style={{ ...caption, marginBottom: 22 }}>BD-rate relative to GLC-Video (0%), averaged over the shared quality range.</p>
-    <StudyTable label="BD-rate relative to GLC-Video across perceptual and fidelity metrics" columns={<>
-      <StudyHeading left>Dataset</StudyHeading>
-      <StudyHeading>LPIPS</StudyHeading>
-      <StudyHeading>DISTS</StudyHeading>
-      <StudyHeading>PSNR</StudyHeading>
-      <StudyHeading>MS-SSIM</StudyHeading>
-    </>}>
-      <StudyRow label="HEVC-B" highlight><StudyValue>−60.4%</StudyValue><StudyValue>−68.8%</StudyValue><StudyValue>−53.8%</StudyValue><StudyValue>−45.1%</StudyValue></StudyRow>
-      <StudyRow label="UVG"><StudyValue>−66.0%</StudyValue><StudyValue>−47.9%</StudyValue><StudyValue>−62.5%</StudyValue><StudyValue>−45.8%</StudyValue></StudyRow>
-      <StudyRow label="MCL-JCV"><StudyValue>−62.1%</StudyValue><StudyValue>−61.5%</StudyValue><StudyValue>−54.7%</StudyValue><StudyValue>−33.0%</StudyValue></StudyRow>
-    </StudyTable>
-    <div style={{ ...panel, borderLeft: '5px solid ' + accent, padding: '27px 33px', marginTop: 37 }}>
-      <h3 style={{ fontSize: 37, margin: '0 0 9px', color: accent }}>Reading the −60.4% result</h3>
-      <p style={{ ...bodyText, fontSize: 32 }}>On HEVC-B, GVC1D uses 60.4% less bitrate on average than GLC-Video at matched LPIPS, over their shared quality range.</p>
-    </div>
-  </Sheet>
+const BitrateSaving = ({ value, metric }: { value: string; metric: string }) => (
+  <div>
+    <strong style={{ color: accent, fontSize: 62, lineHeight: 1.05, display: 'block' }}>{value}</strong>
+    <span style={{ fontSize: 26, fontWeight: 700 }}>{metric}</span>
+  </div>
 );
 
 const RateDistortionCurves: Page = () => (
-  <Sheet section="Contribution 3 | Rate–distortion curves" title="GVC1D leads on LPIPS and DISTS" source="Zheng et al. · §4.2, Figure 6, Appendix B.2">
+  <Sheet
+    section="Contribution 3 | SOTA Perceptual Compression"
+    title="State-of-the-art perceptual compression"
+    source="Zheng et al. · §4.2, Figure 6, Table 1, Appendix B.2"
+    showPaperProtocol={false}
+  >
     <div style={{ display: 'grid', gridTemplateColumns: '1080px 1fr', gap: 43, alignItems: 'center' }}>
       <PaperFigure src={rateDistortionFigure} alt="Original Figure 6. Across HEVC-B, UVG, and MCL-JCV, the red GVC1D curves are lower and farther left for LPIPS and DISTS." height={545} label="Figure 6 · LPIPS (top) and DISTS (bottom). GVC1D is red." />
-      <div style={{ display: 'grid', gap: 24 }}>
-        <Explanation heading="At the same bitrate"><span style={{ fontSize: 31 }}>Read vertically. Lower LPIPS or DISTS means better perceptual quality.</span></Explanation>
-        <Explanation heading="At the same quality"><span style={{ fontSize: 31 }}>Read horizontally. Farther left means fewer bits per pixel.</span></Explanation>
-        <p style={{ ...caption, borderLeft: '4px solid ' + accent, paddingLeft: 15 }}>Some distortion-oriented codecs achieve higher PSNR in the paper’s fidelity comparison.</p>
+      <div style={{ display: 'grid', gap: 20, '--osd-size-body': '30px' } as CSSProperties}>
+        <Explanation heading="Better rate–perception trade-off">
+          Better perceptual quality at comparable bitrates, or fewer bits at comparable quality.
+        </Explanation>
+        <section style={{ ...panel, background: mint, padding: '17px 22px' }}>
+          <h3 style={{ color: ink, fontSize: 32, margin: '0 0 4px' }}>Bitrate savings</h3>
+          <p style={caption}>HEVC-B · BD-rate reduction vs. GLC-Video</p>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, marginTop: 13 }}>
+            <BitrateSaving value="60.4%" metric="LPIPS" />
+            <BitrateSaving value="68.8%" metric="DISTS" />
+          </div>
+        </section>
+        <Explanation heading="Perception–distortion trade-off">
+          Some distortion-oriented codecs achieve higher PSNR.
+        </Explanation>
       </div>
     </div>
   </Sheet>
 );
 
 const TemporalResults: Page = () => (
-  <Sheet section="Contribution 3 | Temporal consistency" title="Better perceptual consistency across frames" source="Zheng et al. · Appendix C, Figures 11 and 13">
+  <Sheet section="Appendix | Temporal consistency" title="Better perceptual consistency across frames" source="Zheng et al. · Appendix C, Figures 11 and 13" showPaperProtocol={false}>
     <div style={{ display: 'grid', gridTemplateColumns: '1040px 1fr', gap: 35, alignItems: 'start' }}>
       <div>
         <PaperFigure src={temporalRateFigure} alt="Figure 11. GVC1D's red FloLPIPS curves lie below the comparison curves on the three test datasets." height={275} label="Figure 11 · FloLPIPS vs. bitrate. Lower is better." />
@@ -1070,23 +1086,56 @@ const ExperimentData: Page = () => (
 export const notes: (string | undefined)[] = [
   undefined,
   "先從一個問題開始。如果影片的碼率很低，我們該把有限的位元花在哪些資訊上？",
-  "看這三張草地示意圖。位元很少時，逐像素最佳化容易把草葉平均成一片。生成式 decoder 可以用學到的先驗補出清楚的草葉，但位置可能和原圖不同。這就是感知品質和保真度之間的取捨。",
-  "先看上圖。兩塊相似的天空，在 2D grid 裡還是各占一格。再看下圖，同一個物體移動時，資訊會落到不同格子，跨幀整合就更難。如果把每幀的格子都存起來，記憶體也會跟著影片長度成長。",
-  "GVC1D 讓可學習的 1D tokens 透過 attention 彙整不同位置的資訊。同一幀裡，相似的 patches 可以共用較少的 tokens。跨幀時，模型再把這些資訊整合進固定大小的 memory，供下一幀使用。",
-  "接下來沿著一張影格走完整個編解碼流程，看看 1D tokens 和時間 context 各在哪裡發揮作用。",
-  "先從圖 2 左邊看。Encoder 把目前影格壓成 1D tokens，經量化與算術編碼寫成 bitstream。接收端解出 tokens，再重建影格。\n\n再看上半部。短期和長期 context 會同時提供給 encoder、entropy model 和 decoder。處理完這一幀後，再用解出的 tokens 和 decoder 特徵更新 context，接著處理下一幀。",
-  "每個 256 × 256 的 window 有 256 個 patch embeddings。Encoder 把它們、可學習的 tokens 和 context 串接，做 self-attention，每個 window 最後取出 32 個 latent tokens。Local attention 在各 window 內平行處理，Global attention 讓不同 windows 交換資訊。",
+  "看這三張草地示意圖。在同樣的低碼率下，逐像素最佳化容易把草葉平均成一片。生成式 decoder 只需要少量 latent tokens，就能用學到的先驗補出清楚的草葉，讓紋理看起來更接近原圖，即使每根草的位置可能不同。那如果把感知品質固定，碼率還能再降嗎？",
+  `作者認為，以往使用的 2D latent grid 具有固定的空間結構，會限制模型移除 redundancy 的能力，主要可以分成 Spatial Redundancy 和 Temporal Redundancy。
+首先，在 Spatial Redundancy 的部分，由於每個 token 都與固定的空間位置綁定，因此比較難將不同位置的相似資訊聚合至少量 tokens。此外，token 的數量分配也沒有考慮到內容的複雜度，例如大片單純的天空，仍然需要占用大量的 spatial tokens。
+
+其次，在 Temporal Redundancy 的部分，由於物件會隨時間移動，相同物件的語意資訊可能出現在不同位置的 tokens 中，因此在進行跨影格的 semantic aggregation 時，可能需要較複雜的 matching 機制。
+另外，由於每張影格都包含大量的 2D tokens，如果直接堆疊歷史 features，memory cost 就會隨時間增加。而為了將 memory 控制在固定大小，又可能需要額外的 feature selection 或 memory fusion 機制，增加整體架構的複雜度。
+
+因此，作者希望透過重新設計 latent representation，從根本上改善這兩個問題。`,
+  `為了解決剛剛提到的兩種 redundancy，GVC1D 提出使用 1D latent representation 取代傳統的 2D latent grid。
+
+首先，在 Spatial Redundancy 的部分，他們讓 1D tokens 透過 self-attention，彙整不同空間位置的資訊。由於不再受到固定空間結構的限制，相似的 patches 可以由較少的 tokens 共同表示。因此，模型可以使用更緊密的 latent representation，保留對感知品質重要的資訊，同時減少需要編碼的資訊量。
+
+其次，在 Temporal Redundancy 的部分，1D tokens 在即使物體在不同 frames 中移動，同一個 token 仍然可以關注相似的語意區域。
+這也讓他們能夠透過一個簡單的 Transformer，recurrently 更新固定大小的 memory state，保存不同 frames 之間的共通資訊。
+Decoder 就可以利用這些 memory 重建當前 frame，讓 Encoder 不需要重複完整編碼相同的內容。
+
+因此，透過更緊密的空間表示，以及更有效的 memory reuse，GVC1D 可以在維持相同感知品質的情況下，進一步降低 bitrate。`,
+  undefined,
+  `先從圖 2 左邊看。Encoder 把目前影格壓成 1D tokens，經 quantization 跟 entropy coding 寫成 bitstream。接收端解出 tokens，再重建影格。
+
+再看上半部。短期和長期 context 會同時提供給 encoder、entropy model 和 decoder。處理完這一幀後，再用解出的 tokens 和 decoder 特徵更新 context，接著處理下一幀。`,
+  `每個 256 × 256 的 window 有 256 個 patch embeddings。他們讓 1D latent 去聚合資訊的方式是把這些 patch tokens 跟 1D latent 還有從 memory 得到的 context concat 在一起，透過 self-transformer 以及最後跨所有 windows 的 global-transformer 去讓最後得到的 1D latent tokens y 聚合所有資訊，讓每個 window 能夠透過 32 個緊密的 latent tokens 表示重建所需的資訊。
+`,
   "右邊橘色的 buffer 取前一幀 decoder 的中間特徵，保留紋理和邊緣。左邊藍色的 1D memory 則用 learnable queries 從歷史狀態讀出較長期的場景資訊。兩路串在一起，讓三個編解碼階段都能利用已知的背景和細節。",
-  "先把連續 latent 量化。每個 window 內，AR Transformer 根據前面已解出的 tokens 和 context 預測下一個 token 的機率，供算術編解碼使用。不同 windows 可以平行處理。解出的 tokens 接著和 mask tokens、context 一起送進 decoder，一次前向運算就能還原空間結構並輸出 RGB。",
-  "先看圖 3 右邊。處理目前影格前，learnable queries 從舊 state 讀出長期 context。等這一幀解碼後，再看左邊，把解出的 tokens 跟舊 state 一起送進 Transformer，只留下更新後的 memory tokens，交給下一幀。\n\n編碼端和解碼端都用相同的解碼結果做更新，所以能同步維護同一份固定大小的 state，省下額外傳輸。",
+  `首先，我們會將連續的 latent tokens 進行量化。接著，在每個 window 內，透過 AR Transformer，根據先前的 tokens 以及 temporal context 預測下一個 token 的機率分布，再透過 Arithmetic Coding 將這些 tokens 編碼成 bitstream。
+在 Decoder 的部分，作者採用與 Encoder 相似的 Transformer 架構，但將原本的 image patch embeddings 替換成 256 個 learnable mask tokens，再與從 bitstream 解碼出來的 32 個 1D latent tokens，以及 short-term 和 long-term context 串接。
+透過 attention 機制，讓這些 mask tokens 從 latent tokens 和 context 中抽取各個空間位置所需的資訊，將原本緊密的 1D latent representation 重新展開成具有空間結構的 features。
+最後，再透過 convolution output head 重建 RGB 影像。`,
+  `Memory 的設計跟前面 encoder decoder 也都相似，都是透過 concatenation 和 self-attention 去聚合資訊。
+先看 Readout Stage, 透過當前的 latent y concat 舊 state 讀出 long-term memory context。
+等這個 frame decode 出 latent y_t+1 之後，再跟舊 state concat 更新 memory state，最後，只保留 memory tokens 對應的輸出，並丟棄 latent tokens 對應的輸出。因此，雖然每個時間點都會加入新的資訊，但 memory 的大小始終維持不變。
+`,
   "訓練分三步。先從 TA-TiTok 權重出發，用 L2、LPIPS 和對抗損失學重建。接著加入 entropy model，一起最佳化碼率與重建品質。最後加入 Global Transformer 和 1D memory，做多解析度微調。式子裡的 λ 越大，訓練就越重視重建品質。",
   "接下來看三組證據。先看 1D tokens 聚合了哪些資訊，再用消融實驗看 memory 省了多少碼率，最後和其他 codec 比較感知品質。",
   "左圖的第 19 個 token 在馬跑動時，兩幀都集中在左前腿。右圖的第 4 個 token 原本關注背景，兔子出現後就轉向牠。這兩個例子顯示，把 1D token 用到條件式影片編碼後，attention 可以跟著畫面內容調整。",
-  "以完整 GVC1D 為零點，表上的數字越高，表示達到相近 LPIPS 品質時需要的碼率越多。以 HEVC-B 為例，只加 AR 就從多用 67.8% 降到多用 20.1%。加上 2D memory 後還差 11.5%，換成 1D memory 則在三個資料集上都是表中最省的。",
-  "論文在三個資料集上，每段測 96 個 RGB 影格，採低延遲編碼。讀表時把幾種指標分開看。BPP 看碼率，LPIPS 和 DISTS 看感知差異，PSNR 和 MS-SSIM 看保真度，FloLPIPS 則看跨影格的感知變化。",
-  "先看 HEVC-B。在兩條曲線共同涵蓋的品質區間裡，GVC1D 相較 GLC-Video，達到相近 LPIPS 時平均少用 60.4% 的碼率。改用 DISTS 衡量品質，平均少用 68.8% 的碼率。",
-  "看紅色的 GVC1D 曲線。固定碼率就上下比較，LPIPS 或 DISTS 越低越好。固定品質就左右比較，越靠左越省位元。三組測試都顯示 GVC1D 的感知壓縮優勢，而偏重像素保真的 codec 仍可能拿到更高的 PSNR。",
-  "影片還要看連續播放時的穩定度。左圖的 FloLPIPS 用光流輔助比較原片和重建影片的跨幀變化，分數越低越好。右圖可以跟著球的移動看欄杆，GVC1D 在這三幀裡維持了比較一致的欄杆結構。",
+  `接著，為了驗證 Autoregressive Entropy Model 以及 1D Memory 的有效性，作者進行了這組 Ablation Study。
+
+這裡以完整的 GVC1D 作為 baseline，
+以 HEVC-B 為例：
+
+首先，在沒有 AR Entropy Model 和 Long-term Memory 的情況下，模型需要多消耗 67.8% 的 bitrate。加入 AR 之後，這個數字下降到 20.1%，說明 AR 能夠有效利用 tokens 之間的相關性，提高 entropy coding 的效率。
+
+接著，加入 2D Memory 後，這個差距進一步下降至 11.5%，說明利用長期的歷史資訊確實有助於減少 temporal redundancy。
+
+最後，將 2D Memory 替換成作者提出的 1D Memory，可以在三個資料集上都取得最佳的壓縮效能。
+
+這也支持了作者一開始的 motivation，也就是具有較豐富語意表示能力的 1D tokens，更適合用來聚合長期的歷史資訊，進而在維持相近感知品質的情況下，降低 bitrate。`,
+  `最後看圖 6。LPIPS 和 DISTS 都越低越好。三個資料集上，紅色的 GVC1D 曲線整體偏左下，表示相近碼率下感知品質更好，相近感知品質下也能用更少位元。
+
+以 HEVC-B 為例，在共同的品質區間內，和 GLC-Video 相比，LPIPS 的 BD-rate 降低 60.4%，DISTS 降低 68.8%。這是緊湊的 1D 表示和長期記憶結合後，整體模型得到的感知壓縮效益。像素保真度則可以另外看 PSNR。`,
   "最後回到實際使用。感知品質和碼率的優勢很明顯，但要部署，還得看細節保真度、速度，以及長影片的表現。",
   "GVC1D 的優點是用少量 1D tokens 彙整畫面，再用固定大小的 memory 重用跨幀資訊。代價是生成的紋理可能和原片不同，1080p 在 A100 上也只有約每秒 4 幀。每個 window 固定用 32 個 tokens，長時間的記憶保留、隨機存取和錯誤恢復也還需要驗證。論文目前著重在低碼率的有損壓縮。",
   undefined,
@@ -1097,6 +1146,7 @@ export const notes: (string | undefined)[] = [
   "先把本次結果和原論文接起來。在相近碼率下，三支片的 GVC1D QP4 比 VVC 有更低的 LPIPS，也有更低的 MS-SSIM。以 ParkRun 為例，LPIPS 從 0.635 降到 0.211，MS-SSIM 從 0.766 降到 0.645。三支影片的 VVC bitstream 碼率跟 GVC1D 估計碼率最多相差約 1.03%。這組實驗支持原論文討論的方向：感知特徵更接近原始影格時，結構保真度仍可能降低。下一頁用樹枝和雨傘看生成細節和原始輪廓可以差在哪裡。",
   "先看上方的慢速 GIF。兩版裁切使用從 GT 估出的同一套相機對齊。橘框內 GT 的枝梢相對穩定，GVC1D 的細線在連續影格會變形或偏移。這是 ParkRun 在 QP4 下的局部觀察。再看下方第 110 幀，左右都是同一時間點、同一位置的裁切。沿著箭頭比較右邊傘緣，GVC1D 的邊緣更圓，右側也比 GT 低。Wang 等人的 SGVC 比較提供另一組 GT 和 GVC-1D 的局部畫面可供對照。",
   "最後收在為什麼 generative codec 能節省碼率。Decoder 用訓練學到的影像 prior，從 compact latent 補出合理細節，有些資訊可以由重建模型推估。GVC1D 再用每個 window 的 32 個可學習 1D tokens 彙整 256 個 patch embeddings，減少空間冗餘。時間上用前一幀的 decoder features 與歷史的 1D memory，讓目前影格可以重用已知內容。這些設計讓它在論文的 RD 曲線上以更少的碼率達到相近的感知分數。ParkRun 也提醒我們，單幀傘緣與跨幀枝梢都可能與原始細節不同。評估時可以同時看感知分數、結構分數和播放中的局部細節。",
+  "影片還要看連續播放時的穩定度。左圖的 FloLPIPS 用光流輔助比較原片和重建影片的跨幀變化，分數越低越好。右圖可以跟著球的移動看欄杆，GVC1D 在這三幀裡維持了比較一致的欄杆結構。",
 ];
 
 export default [
@@ -1115,10 +1165,7 @@ export default [
   ContributionsDivider,
   Attention,
   MemoryAblation,
-  Evaluation,
-  Results,
   RateDistortionCurves,
-  TemporalResults,
   LimitationsDivider,
   Conclusion,
   ExperimentDivider,
@@ -1129,5 +1176,6 @@ export default [
   ExperimentDiscussion,
   ExperimentArtifacts,
   ExperimentConclusion,
+  TemporalResults,
   ExperimentData,
 ] satisfies Page[];
